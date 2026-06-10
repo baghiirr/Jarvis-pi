@@ -1,0 +1,9 @@
+# Install with:  ./venv/bin/pip install -r requirements.txt
+vosk            # offline speech-to-text
+piper-tts       # neural text-to-speech (used when a speaker is connected)
+groq            # LLM brain (Llama 3.3)
+python-dotenv   # loads .env
+requests        # weather / web / wikipedia tools
+
+# Optional — only needed for the Gemini fallback in main.py:
+# google-generativeai

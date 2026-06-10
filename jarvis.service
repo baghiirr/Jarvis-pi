@@ -1,0 +1,18 @@
+[Unit]
+Description=Jarvis voice assistant
+# Wait until sound and the network/user targets are up before starting.
+After=sound.target multi-user.target
+
+[Service]
+Type=simple
+User=baqirhzaidi
+Group=audio
+WorkingDirectory=/home/baqirhzaidi/Desktop/jarvis
+ExecStart=/home/baqirhzaidi/Desktop/jarvis/venv/bin/python /home/baqirhzaidi/Desktop/jarvis/voice.py
+# If the USB mic isn't ready yet at boot, keep retrying.
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
