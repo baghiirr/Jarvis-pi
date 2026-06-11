@@ -1,9 +1,12 @@
 # Install with:  ./venv/bin/pip install -r requirements.txt
-vosk            # offline speech-to-text
+openwakeword    # wake word detection ("hey jarvis")
+onnxruntime     # inference for openWakeWord on Pi
+vosk            # optional offline command STT (VOICE_STT=vosk)
 piper-tts       # neural text-to-speech (used when a speaker is connected)
 groq            # LLM brain (Llama 3.3)
 python-dotenv   # loads .env
 requests        # weather / web / wikipedia tools
+numpy           # audio processing
 
 # Optional — only needed for the Gemini fallback in main.py:
 # google-generativeai

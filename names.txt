@@ -1,0 +1,6 @@
+# One name per line — any language/script. Loaded at startup for Whisper.
+# Mac Contacts are synced automatically when your Mac agent is online.
+# Examples:
+# Baqir Zaidi
+# Ahmed Zaidi
+# محمد علي

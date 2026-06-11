@@ -13,6 +13,7 @@ ExecStart=/home/baqirhzaidi/Desktop/jarvis/venv/bin/python /home/baqirhzaidi/Des
 Restart=on-failure
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/home/baqirhzaidi/Desktop/jarvis/.env
 
 [Install]
 WantedBy=multi-user.target
