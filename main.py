@@ -376,15 +376,16 @@ def search_wikipedia(query):
         return f"Error: {e}"
 
 
-def play_song_ytdlp(query):
+def play_song_browser(query):
     cmd = (
         'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && '
-        f'(yt-dlp -f bestaudio "ytsearch1:{query}" -o - 2>/dev/null | mpv --no-video --really-quiet -) &'
+        f'URL=$(yt-dlp --print "webpage_url" "ytsearch1:{query}" 2>/dev/null | head -1) && '
+        'open -a "Google Chrome" "$URL"'
     )
     result = run_on_mac(cmd)
-    if result and "error" in result.lower():
-        return f"Couldn't play that, sir: {result}"
-    return f"Playing '{query}' on your Mac, sir."
+    if not result or "error" in result.lower():
+        return f"Couldn't find that on YouTube, sir."
+    return f"Opening '{query}' on YouTube in Chrome, sir."
 
 
 location = get_location()
@@ -535,8 +536,8 @@ def handle_tool_call(name, args, voice=False):
         query = args.get("song", "")
         artist = args.get("artist", "")
         full_query = f"{query} {artist}".strip()
-        print(f"\n[yt-dlp: {full_query}]")
-        return play_song_ytdlp(full_query)
+        print(f"\n[YouTube: {full_query}]")
+        return play_song_browser(full_query)
     return "Unknown tool."
 
 
