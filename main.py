@@ -376,46 +376,15 @@ def search_wikipedia(query):
         return f"Error: {e}"
 
 
-def play_spotify(song, artist=""):
-    import base64
-    client_id = os.getenv("SPOTIFY_CLIENT_ID")
-    client_secret = os.getenv("SPOTIFY_CLIENT_SECRET")
-    if not client_id or not client_secret:
-        return "Error: SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET not set in .env"
-    creds = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
-    try:
-        token = requests.post(
-            "https://accounts.spotify.com/api/token",
-            data={"grant_type": "client_credentials"},
-            headers={"Authorization": f"Basic {creds}",
-                     "Content-Type": "application/x-www-form-urlencoded"},
-            timeout=10,
-        ).json().get("access_token")
-        if not token:
-            return "Error: Could not authenticate with Spotify."
-    except Exception as e:
-        return f"Error: {e}"
-    query = f"{song} {artist}".strip()
-    try:
-        items = requests.get(
-            "https://api.spotify.com/v1/search",
-            params={"q": query, "type": "track", "limit": 1},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
-        ).json().get("tracks", {}).get("items", [])
-    except Exception as e:
-        return f"Error searching Spotify: {e}"
-    if not items:
-        return f"Couldn't find '{query}' on Spotify, sir."
-    track = items[0]
-    uri = track["uri"]
-    name = track["name"]
-    artist_name = track["artists"][0]["name"] if track.get("artists") else ""
-    script = f'tell application \\"Spotify\\" to play track \\"{uri}\\"'
-    result = run_on_mac(f'osascript -e "{script}"')
+def play_song_ytdlp(query):
+    cmd = (
+        f'yt-dlp -f bestaudio "ytsearch1:{query}" -o - 2>/dev/null '
+        f'| mpv --no-video --really-quiet -'
+    )
+    result = run_on_mac(cmd)
     if result and "error" in result.lower():
-        return f"Found '{name}' by {artist_name} but couldn't play it: {result}"
-    return f"Playing '{name}' by {artist_name} on Spotify."
+        return f"Couldn't play that, sir: {result}"
+    return f"Playing '{query}' on your Mac, sir."
 
 
 location = get_location()
@@ -565,8 +534,9 @@ def handle_tool_call(name, args, voice=False):
     elif name == "play_song":
         query = args.get("song", "")
         artist = args.get("artist", "")
-        print(f"\n[Spotify: {query}{' - ' + artist if artist else ''}]")
-        return play_spotify(query, artist)
+        full_query = f"{query} {artist}".strip()
+        print(f"\n[yt-dlp: {full_query}]")
+        return play_song_ytdlp(full_query)
     return "Unknown tool."
 
 
