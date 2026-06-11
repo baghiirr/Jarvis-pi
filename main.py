@@ -25,6 +25,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 import requests
+import yt_dlp
 from dotenv import load_dotenv
 from groq import Groq
 
@@ -377,15 +378,18 @@ def search_wikipedia(query):
 
 
 def play_song_browser(query):
-    cmd = (
-        'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && '
-        f'URL=$(yt-dlp --print "webpage_url" "ytsearch1:{query}" 2>/dev/null | head -1) && '
-        'open -a "Google Chrome" "$URL"'
-    )
-    result = run_on_mac(cmd)
-    if not result or "error" in result.lower():
-        return f"Couldn't find that on YouTube, sir."
-    return f"Opening '{query}' on YouTube in Chrome, sir."
+    try:
+        with yt_dlp.YoutubeDL({"quiet": True, "extract_flat": True, "no_warnings": True}) as ydl:
+            info = ydl.extract_info(f"ytsearch1:{query}", download=False)
+            entries = info.get("entries", [])
+            if not entries:
+                return "Couldn't find that on YouTube, sir."
+            entry = entries[0]
+            url = entry.get("url") or entry.get("webpage_url") or f"https://www.youtube.com/watch?v={entry['id']}"
+    except Exception:
+        return "Couldn't find that on YouTube, sir."
+    run_on_mac(f'open -a "Arc" "{url}"')
+    return f"Opening '{query}' on YouTube in Arc, sir."
 
 
 location = get_location()
