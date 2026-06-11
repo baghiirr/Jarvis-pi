@@ -378,8 +378,8 @@ def search_wikipedia(query):
 
 def play_song_ytdlp(query):
     cmd = (
-        f'yt-dlp -f bestaudio "ytsearch1:{query}" -o - 2>/dev/null '
-        f'| mpv --no-video --really-quiet -'
+        'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && '
+        f'(yt-dlp -f bestaudio "ytsearch1:{query}" -o - 2>/dev/null | mpv --no-video --really-quiet -) &'
     )
     result = run_on_mac(cmd)
     if result and "error" in result.lower():
