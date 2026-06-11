@@ -64,6 +64,7 @@ ACTION_WORDS = frozenset({
     "message", "messages", "text", "texts", "imessage", "imessages", "sms",
     "email", "emails", "mail", "inbox", "unread",
     "open", "launch", "chrome", "safari", "spotify", "app", "apps",
+    "play", "song", "music", "pause", "skip", "next", "previous", "artist", "album",
     "time", "clock", "date", "today", "tomorrow", "morning", "tonight", "week",
     "news", "search", "google", "wikipedia", "wiki", "find", "lookup",
     "contact", "contacts", "call", "phone", "send", "read", "check", "show",
@@ -375,6 +376,48 @@ def search_wikipedia(query):
         return f"Error: {e}"
 
 
+def play_spotify(song, artist=""):
+    import base64
+    client_id = os.getenv("SPOTIFY_CLIENT_ID")
+    client_secret = os.getenv("SPOTIFY_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        return "Error: SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET not set in .env"
+    creds = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
+    try:
+        token = requests.post(
+            "https://accounts.spotify.com/api/token",
+            data={"grant_type": "client_credentials"},
+            headers={"Authorization": f"Basic {creds}",
+                     "Content-Type": "application/x-www-form-urlencoded"},
+            timeout=10,
+        ).json().get("access_token")
+        if not token:
+            return "Error: Could not authenticate with Spotify."
+    except Exception as e:
+        return f"Error: {e}"
+    query = f"{song} {artist}".strip()
+    try:
+        items = requests.get(
+            "https://api.spotify.com/v1/search",
+            params={"q": query, "type": "track", "limit": 1},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        ).json().get("tracks", {}).get("items", [])
+    except Exception as e:
+        return f"Error searching Spotify: {e}"
+    if not items:
+        return f"Couldn't find '{query}' on Spotify, sir."
+    track = items[0]
+    uri = track["uri"]
+    name = track["name"]
+    artist_name = track["artists"][0]["name"] if track.get("artists") else ""
+    script = f'tell application \\"Spotify\\" to play track \\"{uri}\\"'
+    result = run_on_mac(f'osascript -e "{script}"')
+    if result and "error" in result.lower():
+        return f"Found '{name}' by {artist_name} but couldn't play it: {result}"
+    return f"Playing '{name}' by {artist_name} on Spotify."
+
+
 location = get_location()
 
 SYSTEM_PROMPT = f"""You are JARVIS, Baqir Zaidi's AI assistant (Iron Man style). He speaks to you by voice and your reply is read aloud.
@@ -394,6 +437,7 @@ WHEN TO USE TOOLS (only when the user clearly asks):
 - search_contacts: ONLY before sending a message to find a phone number.
 - send_imessage / send_mail: ONLY when they clearly ask to text or email someone.
 - search_web: news, facts, directions, places, or anything needing live info.
+- play_song: ONLY when they ask to play a song, music, or an artist. Pass the song/artist name.
 - run_mac_command: open apps or run commands on the Mac.
 
 WHEN NOT TO USE TOOLS (reply conversationally, no tools):
@@ -423,6 +467,7 @@ tools = [
     {"type": "function", "function": {"name": "search_contacts", "description": "Search contacts by name for phone or email. Use before sending messages.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
     {"type": "function", "function": {"name": "search_web", "description": "Search the web for news, facts, directions, etc.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
     {"type": "function", "function": {"name": "search_wikipedia", "description": "Search Wikipedia for factual information on a topic.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "play_song", "description": "Play a song on Spotify on the Mac. Use when user says 'play [song/artist]', 'play me a song', or any music playback request.", "parameters": {"type": "object", "properties": {"song": {"type": "string", "description": "Song title or search query"}, "artist": {"type": "string", "description": "Artist name (optional)"}}, "required": ["song"]}}},
 ]
 
 TOOL_NAMES = frozenset(t["function"]["name"] for t in tools)
@@ -462,6 +507,8 @@ def infer_tool_from_user(user_input):
     if any(w in norm for w in ("email", "mail", "gmail", "inbox")):
         if any(w in norm for w in ("read", "check", "latest", "new", "unread", "show", "what")):
             return "read_gmail"
+    if words & {"play", "song", "music"} or "play me" in norm:
+        return "play_song"
     if "news" in words or "search" in words:
         return "search_web"
     return None
@@ -515,6 +562,11 @@ def handle_tool_call(name, args, voice=False):
     elif name == "search_wikipedia":
         print(f"\n[Wikipedia: {args['query']}]")
         return search_wikipedia(args["query"])
+    elif name == "play_song":
+        query = args.get("song", "")
+        artist = args.get("artist", "")
+        print(f"\n[Spotify: {query}{' - ' + artist if artist else ''}]")
+        return play_spotify(query, artist)
     return "Unknown tool."
 
 
@@ -623,6 +675,8 @@ def build_tool_reply(tool_results):
             return "Done, sir." if output.strip() in ("", "Done.") else _with_sir(output)
         if name in ("send_imessage", "send_mail"):
             return _with_sir(output)
+        if name == "play_song":
+            return _with_sir(output)
 
     return None
 
@@ -699,12 +753,17 @@ def respond(conversation, user_input, voice=False):
             if not embedded:
                 inferred = infer_tool_from_user(user_input)
                 if inferred:
-                    args = {}
-                    if inferred == "read_gmail" and any(
+                    if inferred == "play_song":
+                        args = {"song": user_input}
+                    elif inferred == "search_web":
+                        args = {"query": user_input}
+                    elif inferred == "read_gmail" and any(
                         p in user_input.lower()
                         for p in ("latest", "last email", "most recent", "newest")
                     ):
                         args = {"count": 1}
+                    else:
+                        args = {}
                     embedded = [(inferred, args)]
             if embedded:
                 reply = _run_tools_and_reply(embedded, conversation, voice=voice)
